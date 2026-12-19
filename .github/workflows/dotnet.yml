@@ -1,0 +1,45 @@
+# GitHub Actions: ყოველ push-ზე და pull request-ზე ავტომატურად
+# ამოწმებს, იბილდება თუ არა .NET პროექტი და გადის თუ არა ტესტები.
+name: .NET Build and Test
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:        # ხელით გაშვებაც შეიძლება Actions ტაბიდან
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. რეპოზიტორიის კოდის ჩამოტვირთვა
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 2. .NET SDK-ის დაყენება
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # 3. NuGet პაკეტების აღდგენა
+      - name: Restore
+        run: dotnet restore CiDemo.sln
+
+      # 4. ბილდი (შეცდომის შემთხვევაში workflow წითლდება)
+      - name: Build
+        run: dotnet build CiDemo.sln --configuration Release --no-restore
+
+      # 5. ტესტების გაშვება
+      - name: Test
+        run: dotnet test CiDemo.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results.trx"
+
+      # 6. ტესტების შედეგის შენახვა (Actions-ის გვერდზე ჩამოსატვირთად)
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: "**/TestResults/*.trx"
